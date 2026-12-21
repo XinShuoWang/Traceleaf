@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+umask 077
+unset CDPATH
+cd "$(dirname "$0")"
+case "$(uname -s)" in Linux) os=linux;; Darwin) os=darwin;; *) echo 'macOS or Linux required' >&2;exit 1;; esac
+case "$(uname -m)" in arm64|aarch64) arch=arm64;; x86_64|amd64) arch=x64;; *) echo 'arm64 or x86_64 required' >&2;exit 1;; esac
+export TL_PLATFORM="$os-$arch"
+export PYTHONDONTWRITEBYTECODE=1
+unset PYTHONHOME PYTHONPATH NODE_PATH NODE_OPTIONS
+if [ ! -e config.json ] && [ ! -L config.json ]; then (set -C; cat config.example.json > config.json); fi
+case "${1:-help}" in
+  help|-h|--h|--help) exec sh src/commands/help.sh "${2-}" ;;
+  git|qmd|wecom) ;; # Forward native tool options unchanged.
+  *)
+    case "${2-}" in
+      -h|--h|--help) exec sh src/commands/help.sh "$1" ;;
+    esac ;;
+esac
+if [ -f runtime/platform ] && [ "$(cat runtime/platform)" != "$TL_PLATFORM" ]; then
+  echo '架构不一致，请在目标机器重新解压干净包并执行 init' >&2;exit 1
+fi
+if [ ! -x runtime/python/bin/python3 ]; then
+  if [ "$1" != init ]; then echo '请先执行 ./traceleaf init' >&2;exit 1;fi
+  mkdir -p runtime cache/downloads
+  tmp=$(mktemp -d ./runtime/bootstrap.XXXXXX)
+  trap 'rm -rf "$tmp"' EXIT
+  set -- $(awk -v p="$TL_PLATFORM" '$1==p && $2=="python" {print $3,$4}' locks/assets.txt)
+  sha=$1
+  url=$2
+  file="cache/downloads/$sha"
+  verify() {
+    if command -v sha256sum >/dev/null; then val=$(sha256sum "$1"); else val=$(shasum -a 256 "$1"); fi
+    test "${val%% *}" = "$sha"
+  }
+  if ! [ -f "$file" ] || ! verify "$file"; then
+    echo "初始化目录内 Python · $TL_PLATFORM"
+    curl -fLsS --connect-timeout 25 --retry 3 --max-time 600 "$url" -o "$tmp/py.tgz"
+    verify "$tmp/py.tgz" || { echo 'Python SHA256 mismatch' >&2; exit 1; }
+    mv "$tmp/py.tgz" "$file"
+  fi
+  tar -xzf "$file" -C "$tmp"
+  mv "$tmp/python" runtime/python
+  echo "$TL_PLATFORM" > runtime/platform
+  rmdir "$tmp"
+  trap - EXIT
+  set -- init
+fi
+exec runtime/python/bin/python3 -I -B src/main.py "$@"

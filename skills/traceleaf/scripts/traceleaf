@@ -1,0 +1,70 @@
+#!/bin/sh
+# Resolve a symlinked skill directory, even with spaces in the path or a set CDPATH.
+set -eu
+umask 077
+unset CDPATH
+here=$(cd -P "$(dirname "$0")" && pwd -P)
+root=$(cd -P "$here/../../.." && pwd -P)
+if [ "${TRACELEAF_HOME:-}" ]; then
+    case "$TRACELEAF_HOME" in
+        /*) root=$TRACELEAF_HOME ;;
+        *) echo 'TRACELEAF_HOME 应为 Traceleaf 项目的绝对路径' >&2; exit 2 ;;
+    esac
+fi
+cli="$root/traceleaf"
+usage() {
+    cat <<'EOF'
+Traceleaf Skill  拾迹
+
+用法  sh "$TL" <命令> [参数]
+
+检索与阅读
+  lookup <关键词>       返回最多 8 条 JSON 结果
+  search <关键词>       按关键词搜索
+  query <问题>          结合关键词和语义搜索
+  vsearch <问题>        按语义搜索
+  read <路径或文档ID>   读取原文
+
+归档与维护
+  status                查看数据来源与索引状态
+  collect / sync / run  本地采集、同步或执行完整流程
+  watch [分钟] --daemon 启动后台任务，用 --status 查看或 --stop 停止
+  index                 强制更新本地索引
+  contact               管理企业微信单聊关注名单
+  compress              预览压缩结果，使用 --apply 提交
+
+示例
+  sh "$TL" lookup "项目排期" --sort time
+  sh "$TL" index
+EOF
+}
+fail() { echo "$1" >&2; exit 2; }
+case "${1:-help}" in help|-h|--h|--help) usage; exit 0 ;; esac
+[ -x "$cli" ] && [ -f "$root/src/main.py" ] && [ -f "$root/config.example.json" ] ||
+    fail '未定位 Traceleaf 0.11 项目。请软链项目内的 skills/traceleaf 目录，或指定 TRACELEAF_HOME。'
+[ -x "$root/runtime/python/bin/python3" ] || fail 'Traceleaf 未初始化，请先在项目目录执行 ./traceleaf init'
+op=$1
+shift
+case "$op" in
+    lookup|search|query|vsearch)
+        if [ "$#" -ne 1 ] && ! { [ "$#" -eq 3 ] && [ "$2" = --sort ] && [ "$3" = time ]; }; then
+            fail '请传入单个查询词，可附加 --sort time'
+        fi
+        case "$1" in ""|-*) fail '请提供有效的查询词，避免以 - 开头' ;; esac ;;
+    read)
+        [ "$#" -eq 1 ] || fail 'read 需要一个带引号的 QMD URI 或文档 ID'
+        case "$1" in
+            qmd://local/*|qmd://shared/*|'#'*) ;;
+            *) fail '请使用检索结果中的 qmd://local/、qmd://shared/ 路径或 #文档ID' ;;
+        esac ;;
+    watch)
+        case "$*" in
+            --status|--stop|--daemon|*" --daemon"|"--daemon "*) ;;
+            *) fail '使用 watch --status、watch --stop 或 watch [分钟] --daemon' ;;
+        esac ;;
+    status|collect|index) [ "$#" -eq 0 ] || fail '此命令无需参数' ;;
+    run|sync) [ "$#" -eq 0 ] || [ "$*" = --full ] || fail '仅支持可选参数 --full' ;;
+    contact|compress) ;;
+    *) usage >&2; exit 2 ;;
+esac
+exec "$cli" "$op" "$@"

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Minimal adapter for ai_session_export's DSH transcript decompression.
+set -eu
+[ "$#" = 4 ] && [ "$1" = "-d" ] && [ "$2" = "-c" ] && [ "$3" = "--" ] || exit 2
+exec node -e 'require("node:stream").pipeline(require("node:fs").createReadStream(process.argv[1]),require("node:zlib").createZstdDecompress(),process.stdout,e=>{if(e)process.exitCode=1})' -- "$4"

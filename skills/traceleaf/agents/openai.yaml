@@ -1,0 +1,4 @@
+interface:
+  display_name: "拾迹 Traceleaf"
+  short_description: "检索跨机器的历史会话、企微和文档，核实原文并保存工作笔记"
+  default_prompt: "用 $traceleaf 查找上次讨论的技术方案，列出结论并附上归档出处。"
