@@ -13,7 +13,13 @@
 
 ## 安装与配置
 
-每台机器解压到独立的可写目录，进入 Traceleaf 文件夹。首次执行 `./traceleaf init` 时自动从 [config.example.json](config.example.json) 创建 `config.json`，依赖会下载到当前目录。
+每台机器解压到独立的可写目录，进入 Traceleaf 文件夹。仅在全新安装且尚无 `config.json` 时，复制[配置模板](config.example.json)。
+
+```sh
+cp config.example.json config.json
+```
+
+按需编辑 `config.json`，然后执行以下命令。只在本机使用时可保留默认配置。缺少配置时，`init` 会在创建运行目录和下载依赖前报错退出。
 
 ```sh
 ./traceleaf init
@@ -21,6 +27,14 @@
 ```
 
 `status` 列出检测到的来源。仅在本机使用时，保持 `storage` 为 null、`key` 为空。
+
+### 配置丢失时怎么办
+
+Traceleaf 不会自动创建 `config.json`。如果目录中已有 `data/` 或 `runtime/ready`，配置缺失时会提示恢复原配置和密钥。
+
+1. 如果已启动后台任务，用 `./traceleaf watch --status` 查看状态，必要时用 `./traceleaf watch --stop` 停止。两个命令在配置缺失或损坏时仍可用。`./traceleaf help` 不创建配置。
+2. 从备份恢复本机的 `config.json`，核对原来的 `machine`。启用同步的实例还要恢复原 `storage` 和 `key`。不要用示例配置或新生成的密钥代替原配置。
+3. 恢复配置后，如果程序依赖也丢失，先执行 `./traceleaf init`。用 `./traceleaf status` 核对主机、存储类型和笔记目录，再按需恢复后台任务。
 
 ### 运行环境
 
@@ -76,10 +90,9 @@ Python 来自 [python-build-standalone](https://github.com/astral-sh/python-buil
 
 ### 国内版飞书
 
-通过 [Lark CLI v1.0.101](https://github.com/larksuite/cli/releases/tag/v1.0.101) 读取国内版飞书消息。只在负责采集的机器配置。启动 watch 或 run 前，请确认有权把这些会话归档到本地并同步给同一仓库的密钥持有者。登录后默认采集全部可读群聊和单聊，包括免打扰会话。无需填写联系人，也没有按群筛选的配置项。
+通过 [Lark CLI v1.0.101](https://github.com/larksuite/cli/releases/tag/v1.0.101) 读取国内版飞书消息。请先完成[安装与配置](#安装与配置)，只在负责采集的机器登录。启动 watch 或 run 前，请确认有权把这些会话归档到本地并同步给同一仓库的密钥持有者。登录后默认采集全部可读群聊和单聊，包括免打扰会话。无需填写联系人，也没有按群筛选的配置项。
 
 ```sh
-./traceleaf init                   # 全新目录执行一次
 ./traceleaf lark login             # 首次自动安装工具，完成应用配置与用户授权
 ./traceleaf status                 # 检测到的来源应包含 lark
 ./traceleaf collect                # 只采集和更新本地索引，便于首次检查
@@ -289,7 +302,7 @@ tail -f data/logs/watch.log     # 观察日志，Ctrl+C 只退出日志查看
 
 ## 换机与恢复
 
-新目录初始化后恢复 `storage` 与 `key`，运行 `./traceleaf sync`。更换原设备时，停用旧设备并沿用原 `machine` 以恢复其会话采集进度。并行运行的新设备必须使用不同的 `machine`。需要继续采集聊天时重新完成相应账号的授权。`sync --full` 完整核验当前快照，仍会同步本机改动。
+在新目录按[安装与配置](#安装与配置)准备 `config.json`，填入原 `storage` 与 `key`。更换原设备时，停用旧设备并沿用原 `machine` 以恢复其会话采集进度。并行运行的新设备必须使用不同的 `machine`。确认配置后执行 `./traceleaf init`，再执行 `./traceleaf sync`。需要继续采集聊天时重新完成相应账号的授权。`sync --full` 完整核验当前快照，仍会同步本机改动。
 
 ## 归档时间规则
 

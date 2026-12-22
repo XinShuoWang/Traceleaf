@@ -66,6 +66,22 @@ class ProviderTests(GitFixture):
             with self.assertRaises(ValueError):
                 Config.load(self.a.paths.config)
 
+    def test_missing_config_explains_recovery(self):
+        path = self.a.paths.config
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, "config.json.*恢复"):
+            Config.load(path)
+        self.assertFalse(path.exists())
+
+    def test_config_loader_leaves_directories_untouched(self):
+        path = self.a.paths.config
+        path.unlink()
+        path.mkdir(mode=0o700)
+        before = path.stat().st_mode
+        with self.assertRaises(ValueError):
+            Config.load(path)
+        self.assertEqual(path.stat().st_mode, before)
+
     def test_lost_response_and_second_writer(self):
         a, b = self.app(self.a), self.app(self.b)
         a.job("sync")

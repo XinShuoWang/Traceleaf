@@ -8,7 +8,6 @@ case "$(uname -m)" in arm64|aarch64) arch=arm64;; x86_64|amd64) arch=x64;; *) ec
 export TL_PLATFORM="$os-$arch"
 export PYTHONDONTWRITEBYTECODE=1
 unset PYTHONHOME PYTHONPATH NODE_PATH NODE_OPTIONS
-if [ ! -e config.json ] && [ ! -L config.json ]; then (set -C; cat config.example.json > config.json); fi
 case "${1:-help}" in
   help|-h|--h|--help) exec sh src/commands/help.sh "${2-}" ;;
   git|qmd|wecom) ;; # Forward native tool options unchanged.
@@ -17,6 +16,19 @@ case "${1:-help}" in
       -h|--h|--help) exec sh src/commands/help.sh "$1" ;;
     esac ;;
 esac
+if [ "$1" = watch ] && [ "$#" -eq 2 ] && { [ "$2" = --status ] || [ "$2" = --stop ]; }; then
+  : # The watcher handles control commands before loading configuration.
+elif [ -L config.json ] || { [ -e config.json ] && [ ! -f config.json ]; }; then
+  echo 'config.json 必须是普通文件，不可使用符号链接。' >&2
+  exit 1
+elif [ ! -e config.json ]; then
+  if [ -e data ] || [ -L data ] || [ -e runtime/ready ]; then
+    echo '缺少 config.json，请恢复原配置和密钥。' >&2
+  else
+    echo '缺少 config.json。首次安装请执行 cp config.example.json config.json，按需编辑后再运行 ./traceleaf init。' >&2
+  fi
+  exit 1
+fi
 if [ -f runtime/platform ] && [ "$(cat runtime/platform)" != "$TL_PLATFORM" ]; then
   echo '架构不一致，请在目标机器重新解压干净包并执行 init' >&2;exit 1
 fi

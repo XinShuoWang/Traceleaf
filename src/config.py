@@ -23,6 +23,13 @@ class Config:
     def load(cls, path):
         if path.is_symlink():
             raise ValueError("配置文件不可使用符号链接")
+        if not path.is_file():
+            if not path.exists():
+                raise ValueError(
+                    "缺少 config.json。首次安装请复制 config.example.json 为 config.json，"
+                    "已有实例请恢复原配置和密钥。"
+                )
+            raise ValueError("config.json 必须是普通文件")
         path.chmod(0o600)
         conf = json.loads(path.read_text())
         if "sources" in conf:

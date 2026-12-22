@@ -6,8 +6,8 @@
 
 - 新的加密快照格式支持按归档选择 Git 或 AWS S3。原 `repo` 配置和旧仓库不兼容，使用新的安装目录和专用空目标。旧格式的 `organize` 已移除。
 - 手写笔记直接保存在 `status` 显示的目录。移除顶层 `add`、外部导入和文档转换依赖。`contact add` 继续用于企微订阅。
-
 - 命令行帮助按用途分组，增加中文说明和示例。支持 `--h`，初始化前也可用 `./traceleaf help <命令>` 查看用法。
+- 首次安装先执行 `cp config.example.json config.json`，按需编辑后再运行 `./traceleaf init`。缺少配置时，`init` 会在下载依赖前报错退出。已有实例请恢复原配置和密钥。帮助、`watch --status` 和 `watch --stop` 仍可在缺少配置时使用。
 
 ## 0.14.0
 

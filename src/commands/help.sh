@@ -19,7 +19,7 @@ case "$topic" in
         usage '<命令> [参数]'
 
         heading '开始使用'
-        entry init          '安装依赖，准备本地环境'
+        entry init          '准备好 config.json 后安装依赖'
         entry status        '查看数据来源、同步配置和索引状态'
         entry keygen        '生成多机同步密钥，仅在首台机器执行'
 
@@ -126,7 +126,13 @@ EOF
         heading '示例'
         printf "  ./traceleaf read 'qmd://local/documents/周会.md:1:30'\n  ./traceleaf read '#096b09'\n"
         ;;
-    init)    usage init; echo '下载并校验项目依赖，不采集聊天或同步归档。' ;;
+    init)
+        usage init
+        echo '仅在全新目录缺少 config.json 时，先复制模板并按需编辑。'
+        echo '  cp config.example.json config.json'
+        echo '已有实例请恢复原配置和密钥。'
+        echo '下载并校验项目依赖，不采集聊天或同步归档。'
+        ;;
     status)  usage status; echo '查看主机名、数据来源、远端配置状态和本地索引。' ;;
     keygen)  usage keygen; echo '生成随机密钥并写入 config.json。请备份密钥，其他机器使用同一密钥。' ;;
     collect) usage collect; echo '采集全部可用来源并更新本地索引，不访问远端。' ;;

@@ -10,7 +10,13 @@ Traceleaf 把 AI 编程助手的会话、飞书和企业微信聊天、文档与
 
 在 macOS 或使用 glibc 的 Linux 上，将项目解压到可写目录，进入项目根目录。首次初始化需要联网下载依赖，无需预装 Python、Node 或 Git。建议至少预留 3 GiB 空间，另计归档和模型。
 
-在项目目录运行以下命令。
+首次安装时，先在项目根目录复制[配置模板](config.example.json)，按需编辑 `config.json`。已有配置请跳过复制。**已有实例丢失配置时，请[恢复原配置和密钥](GUIDE.md#配置丢失时怎么办)。**
+
+```sh
+cp config.example.json config.json
+```
+
+准备好配置后再初始化。缺少 `config.json` 时，`init` 会在下载依赖前报错退出。
 
 ```sh
 ./traceleaf init

@@ -74,7 +74,8 @@ def setup(d):
     fake.parent.mkdir(parents=True)
     shutil.copyfile(src / "tests/wecom-fixture.js", fake)
     cli(d, "help")
-    c = json.loads((d / "config.json").read_text())
+    assert not (d / "config.json").exists()
+    c = json.loads((d / "config.example.json").read_text())
     assert len(c) == 5 and c["auto_embed"] is True
     c.update(storage={"type":"git","url":str(bare)}, machine=d.name, auto_embed=False)
     if d != a:

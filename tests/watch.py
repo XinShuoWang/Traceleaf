@@ -39,7 +39,8 @@ with tempfile.TemporaryDirectory() as folder:
     root = Path(folder) / "test watch"
     root.mkdir()
     shutil.copytree(source / "src", root / "src")
-    shutil.copy2(source / "config.example.json", root / "config.example.json")
+    cfg = root / "config.json"
+    shutil.copy2(source / "config.example.json", cfg)
     (root / "runtime").symlink_to(source / "runtime")
     # Swap out data collection, leaving the CLI, control path, daemon and lock real.
     exe = root / "traceleaf"
@@ -85,7 +86,6 @@ case "$(uname -s)"''',
         assert "已有 watch" in invoke("7", "--daemon", success=False)
         assert "已有 watch" in invoke("2", success=False)
         assert rounds.read_text() == "start\ncomplete\n"
-        cfg = root / "config.json"
         saved = cfg.read_bytes()
         cfg.write_text("{")
         assert "后台" in invoke("--status")
@@ -99,10 +99,14 @@ case "$(uname -s)"''',
         invoke("--daemon", "7")
         wait_for("执行中")
         assert log.with_suffix(".log.1").exists()
+        cfg.unlink()
+        assert "后台" in invoke("--status")
         assert "当前轮次" in invoke("--stop")
         assert rounds.read_text().endswith("start\n")
         pause.unlink()
         wait_for("未运行")
+        assert not cfg.exists()
+        cfg.write_bytes(saved)
         assert rounds.read_text().count("complete") == 2
         print("rotation and graceful stop during an active round OK")
         (root / "fail").touch()
