@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SKILL = "skills/traceleaf/scripts/traceleaf"
 
 
 class HelpTest(unittest.TestCase):
@@ -132,11 +133,58 @@ class HelpTest(unittest.TestCase):
         self.assertFalse((self.root / "runtime").exists())
 
     def test_skill_help_matches_its_command_subset(self):
-        script = "skills/traceleaf/scripts/traceleaf"
-        usage = self.output("--h", script=script)
-        self.assertEqual(usage, self.output("--help", script=script))
-        self.assertIn("lookup", usage)
+        usage = self.output("--h", script=SKILL)
+        self.assertEqual(usage, self.output("--help", script=SKILL))
+        for item in ("lookup", "--sort", "--json", "--full", "embed", "lark", "wecom",
+                     "migrate-wecom"):
+            self.assertIn(item, usage)
         self.assertNotIn("keygen", usage)
+
+    def test_skill_forwards_supported_arguments_intact(self):
+        self.install_recorder()
+        shutil.copy2(self.root / "config.example.json", self.root / "config.json")
+        commands = [
+            ("embed",), ("migrate-wecom",), ("run", "--full"), ("sync", "--full"),
+            ("lark", "login"), ("lark", "install"), ("lark", "config", "init"),
+            ("lark", "auth", "status"), ("lark", "auth", "logout"),
+            ("wecom", "auth", "show", "--status"), ("wecom", "auth", "init"),
+            ("watch", "--daemon", "1"), ("watch", "10080", "--daemon"),
+            ("contact", "list"), ("contact", "search", "张 三"),
+            ("contact", "remove", "--id=user"), ("contact", "add", "张三"),
+            ("contact", "add", "--id", "user"), ("compress", "--dry-run"),
+        ]
+        for op in ("lookup", "search", "query", "vsearch"):
+            commands.extend([
+                (op, "项目 排期", "--json"),
+                (op, "项目 排期", "--sort", "time", "--json"),
+                (op, "项目 排期", "--json", "--sort", "relevance"),
+            ])
+        for args in commands:
+            with self.subTest(args=args):
+                lines = self.output(*args, script=SKILL).splitlines()
+                self.assertEqual(lines[-len(args):], list(args))
+
+    def test_skill_rejects_unsupported_commands_before_dispatch(self):
+        self.install_recorder()
+        shutil.copy2(self.root / "config.example.json", self.root / "config.json")
+        for args in [
+            ("search", "--json"), ("query", "  "), ("lookup", "-v"), ("vsearch", "a", "b"),
+            ("lookup", "a", "--sort"), ("query", "a", "--sort", "date"),
+            ("search", "a", "--json", "--json"), ("search", "a", "--config", "x"),
+            ("vsearch", "a", "--sort", "time", "--sort", "relevance"),
+            ("embed", "--force"), ("migrate-wecom", "other"), ("sync", "--force"),
+            ("lark",), ("lark", "auth", "login"), ("lark", "auth logout"),
+            ("lark", "login", "--scope", "extra"), ("lark", "config", "show"),
+            ("wecom", "auth", "show"), ("wecom", "auth", "show --status"),
+            ("wecom", "auth", "init", "--force"), ("wecom", "chat", "send"),
+            ("watch", "0", "--daemon"), ("watch", "--daemon", "10081"),
+            ("watch", "--stop", "--daemon"), ("compress", "--force"),
+            ("contact", "unknown"), ("contact", "add", "--id"),
+        ]:
+            with self.subTest(args=args):
+                result = self.invoke(*args, script=SKILL)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":

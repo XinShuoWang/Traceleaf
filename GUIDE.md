@@ -220,8 +220,9 @@ sh "$TL" lookup '项目名'
 
 可以问 Agent “用 Traceleaf 查一下之前讨论的 Zstd 方案，附上原文出处”，也可以说“把本次结论存为一篇 Traceleaf 笔记”。默认搜索当前索引，不会为了搜索主动触发同步。下列示例使用同一份本机索引。
 
-- `sh "$TL" lookup '关键词'` 返回最多 8 条 JSON 结果。用 `sh "$TL" read 'qmd://local/documents/笔记.md:1:30'` 读取指定范围。
+- `sh "$TL" lookup '关键词'` 返回最多 8 条 JSON 结果。四个检索命令都接受单个查询参数，后面可加排序和输出选项，例如 `sh "$TL" search '项目 排期' --sort time --json`。用 `sh "$TL" read 'qmd://local/documents/笔记.md:1:30'` 读取指定范围。
 - 用 `sh "$TL" status` 查看受管笔记目录。编辑后执行 `sh "$TL" index`。
+- 用 `sh "$TL" --help` 查看可用的维护命令。Skill 对飞书和企微子命令有明确限制。需要登录、扫码或配置应用时请在场完成授权。迁移旧企微归档前请确认在原采集机登录了原账号。
 
 ### 通过 MCP 检索
 

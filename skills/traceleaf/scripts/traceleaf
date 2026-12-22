@@ -23,48 +23,116 @@ Traceleaf Skill  拾迹
   search <关键词>       按关键词搜索
   query <问题>          结合关键词和语义搜索
   vsearch <问题>        按语义搜索
+  以上检索命令均支持 [--sort relevance|time] [--json]
   read <路径或文档ID>   读取原文
 
 归档与维护
   status                查看数据来源与索引状态
-  collect / sync / run  本地采集、同步或执行完整流程
+  collect               采集到本机并更新索引
+  sync / run [--full]   同步或执行完整流程，可完整核验远端快照
   watch [分钟] --daemon 启动后台任务，用 --status 查看或 --stop 停止
   index                 强制更新本地索引
-  contact               管理企业微信单聊关注名单
+  embed                 生成向量，首次可能下载模型
   compress              预览压缩结果，使用 --apply 提交
+
+飞书与企业微信
+  lark install | config init | login | auth status | auth logout
+  wecom auth show --status | auth init
+  contact               管理企业微信单聊关注名单
+  migrate-wecom         将旧版企微归档和进度迁移到当前授权账号
+  仅按用户明确要求操作。登录或扫码时需要用户在场。
 
 示例
   sh "$TL" lookup "项目排期" --sort time
-  sh "$TL" index
+  sh "$TL" search "项目排期" --sort time --json
 EOF
 }
 fail() { echo "$1" >&2; exit 2; }
+
+check_search_args() {
+    case "${1-}" in
+        -*) fail '查询词不能以 - 开头' ;;
+        *[![:space:]]*) ;;
+        *) fail '请提供一个非空查询词' ;;
+    esac
+    shift
+    sort_seen=no json_seen=no
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --sort)
+                [ "$sort_seen" = no ] || fail '请只指定一次 --sort'
+                case "${2-}" in relevance|time) ;; *) fail '请使用 --sort relevance 或 --sort time' ;; esac
+                sort_seen=yes
+                shift 2 ;;
+            --json)
+                [ "$json_seen" = no ] || fail '请只指定一次 --json'
+                json_seen=yes
+                shift ;;
+            *) fail '请传入单个查询词，可附加 --sort relevance|time 和 --json' ;;
+        esac
+    done
+}
+
+check_watch_args() {
+    if [ "$#" -eq 1 ]; then
+        case "$1" in --status|--stop|--daemon) return ;; esac
+    elif [ "$#" -eq 2 ]; then
+        if [ "$1" = --daemon ]; then minutes=$2
+        elif [ "$2" = --daemon ]; then minutes=$1
+        else fail '后台运行需要 --daemon'
+        fi
+        case "$minutes" in ''|*[!0-9]*) fail '请指定 1 到 10080 分钟' ;; esac
+        [ "$minutes" -ge 1 ] && [ "$minutes" -le 10080 ] || fail '请指定 1 到 10080 分钟'
+        return
+    fi
+    fail '使用 watch --status、watch --stop 或 watch [分钟] --daemon'
+}
+
 case "${1:-help}" in help|-h|--h|--help) usage; exit 0 ;; esac
 [ -x "$cli" ] && [ -f "$root/src/main.py" ] && [ -f "$root/config.example.json" ] ||
-    fail '未定位 Traceleaf 0.11 项目。请软链项目内的 skills/traceleaf 目录，或指定 TRACELEAF_HOME。'
+    fail '未定位 Traceleaf 项目。请软链项目内的 skills/traceleaf 目录，或指定 TRACELEAF_HOME。'
 [ -x "$root/runtime/python/bin/python3" ] || fail 'Traceleaf 未初始化，请先在项目目录执行 ./traceleaf init'
 op=$1
 shift
 case "$op" in
-    lookup|search|query|vsearch)
-        if [ "$#" -ne 1 ] && ! { [ "$#" -eq 3 ] && [ "$2" = --sort ] && [ "$3" = time ]; }; then
-            fail '请传入单个查询词，可附加 --sort time'
-        fi
-        case "$1" in ""|-*) fail '请提供有效的查询词，避免以 - 开头' ;; esac ;;
+    lookup|search|query|vsearch) check_search_args "$@" ;;
     read)
         [ "$#" -eq 1 ] || fail 'read 需要一个带引号的 QMD URI 或文档 ID'
         case "$1" in
             qmd://local/*|qmd://shared/*|'#'*) ;;
             *) fail '请使用检索结果中的 qmd://local/、qmd://shared/ 路径或 #文档ID' ;;
         esac ;;
-    watch)
-        case "$*" in
-            --status|--stop|--daemon|*" --daemon"|"--daemon "*) ;;
-            *) fail '使用 watch --status、watch --stop 或 watch [分钟] --daemon' ;;
-        esac ;;
-    status|collect|index) [ "$#" -eq 0 ] || fail '此命令无需参数' ;;
+    watch) check_watch_args "$@" ;;
+    status|collect|index|embed|migrate-wecom) [ "$#" -eq 0 ] || fail '此命令无需参数' ;;
     run|sync) [ "$#" -eq 0 ] || [ "$*" = --full ] || fail '仅支持可选参数 --full' ;;
-    contact|compress) ;;
+    compress)
+        case "$#:$*" in
+            0:|1:--dry-run|1:--apply) ;;
+            *) fail '使用 compress [--dry-run | --apply]' ;;
+        esac ;;
+    contact)
+        case "$#:${1-}" in
+            1:list) ;;
+            2:search|2:add|2:remove)
+                case "$2" in
+                    --id=?*) [ "$1" != search ] || fail '请按姓名搜索联系人' ;;
+                    ''|-*) fail '请提供联系人姓名' ;;
+                esac ;;
+            3:add|3:remove)
+                [ "$2" = --id ] && [ -n "$3" ] || fail '请使用 --id 用户ID' ;;
+            *) fail '使用 contact list、search、add 或 remove' ;;
+        esac ;;
+    # Include arity so a single quoted "auth logout" cannot match two arguments.
+    lark)
+        case "$#:$*" in
+            1:login|1:install|'2:config init'|'2:auth status'|'2:auth logout') ;;
+            *) fail '使用 lark login、install、config init、auth status 或 auth logout' ;;
+        esac ;;
+    wecom)
+        case "$#:$*" in
+            '3:auth show --status'|'2:auth init') ;;
+            *) fail '使用 wecom auth show --status 或 wecom auth init' ;;
+        esac ;;
     *) usage >&2; exit 2 ;;
 esac
 exec "$cli" "$op" "$@"

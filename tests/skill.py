@@ -77,6 +77,11 @@ with tempfile.TemporaryDirectory() as folder:
         b"TraceleafSymlinkNeedle"
         in invoke(second, "search", "TraceleafSymlinkNeedle").stdout
     )
+    for order in ("relevance", "time"):
+        rows = json.loads(invoke(
+            second, "search", "TraceleafSymlinkNeedle", "--json", "--sort", order
+        ).stdout)
+        assert [row["docid"] for row in rows] == [hit["docid"]]
     assert "未运行" in invoke(second, "watch", "--status").stdout.decode()
     assert not any((a / "working directory" / "data").exists() for a in agents)
     print(
